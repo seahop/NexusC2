@@ -499,9 +499,8 @@ func (c *ProxyMsg) handleChannelOpen(newChannel ssh.NewChannel) {
 // copyWithTimeout copies data with timeout enforcement and activity tracking
 func (c *ProxyMsg) copyWithTimeout(dst io.Writer, src io.Reader, connID string, isSend bool) (int64, error) {
 	const (
-		bufferSize    = 32 * 1024 // 32KB buffer for efficient large file transfer
-		idleTimeout   = 5 * time.Minute
-		updateEvery   = 64 * 1024 // Update activity every 64KB
+		bufferSize  = 32 * 1024 // 32KB buffer for efficient large file transfer
+		updateEvery = 64 * 1024 // Update activity every 64KB
 	)
 
 	buf := make([]byte, bufferSize)
@@ -509,10 +508,6 @@ func (c *ProxyMsg) copyWithTimeout(dst io.Writer, src io.Reader, connID string, 
 	var sinceLastUpdate int64
 
 	for {
-		// Set read deadline for idle timeout
-		if conn, ok := src.(net.Conn); ok {
-			conn.SetReadDeadline(time.Now().Add(idleTimeout))
-		}
 
 		nr, err := src.Read(buf)
 		if nr > 0 {

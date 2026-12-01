@@ -695,6 +695,14 @@ PYEOF
     python3 /tmp/postprocess.py "/output/${OUTPUT_FILENAME}" "${os}" && \
         echo "[+] Binary markers patched" || \
         echo "[!] Binary marker patching skipped"
+
+    # Ad-hoc sign Darwin binaries (garble + postprocess invalidate Go's embedded signature;
+    # macOS ARM64 kills binaries with invalid signatures)
+    if [ "${os}" = "darwin" ]; then
+        rcodesign sign "/output/${OUTPUT_FILENAME}" 2>&1 && \
+            echo "[+] Darwin binary ad-hoc signed" || \
+            echo "[!] Darwin ad-hoc signing failed (run 'codesign -f -s -' on target Mac)"
+    fi
 }
 
 # Build handlers for each OS

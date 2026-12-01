@@ -484,7 +484,6 @@ func (c *ProxyMsg) handleChannelOpen(newChannel ssh.NewChannel) {
 func (c *ProxyMsg) copyWithTimeout(dst io.Writer, src io.Reader, connID string, isSend bool) (int64, error) {
 	const (
 		bufferSize  = 32 * 1024 // 32KB buffer
-		idleTimeout = 5 * time.Minute
 		updateEvery = 64 * 1024 // Update activity every 64KB
 	)
 
@@ -493,10 +492,6 @@ func (c *ProxyMsg) copyWithTimeout(dst io.Writer, src io.Reader, connID string, 
 	var sinceLastUpdate int64
 
 	for {
-		// Set read deadline for idle timeout
-		if conn, ok := src.(net.Conn); ok {
-			conn.SetReadDeadline(time.Now().Add(idleTimeout))
-		}
 
 		nr, err := src.Read(buf)
 		if nr > 0 {

@@ -14,6 +14,15 @@ RUN wget -q https://ziglang.org/download/0.14.0/zig-linux-x86_64-0.14.0.tar.xz -
     ln -s /usr/local/zig-linux-x86_64-0.14.0/zig /usr/local/bin/zig && \
     rm /tmp/zig.tar.xz
 
+# Install rcodesign for ad-hoc signing Darwin binaries from Linux
+# (garble + post-processing invalidate Go's embedded Mach-O signature;
+#  macOS ARM64 kills binaries with invalid signatures)
+RUN wget -q https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz -O /tmp/rcodesign.tar.gz && \
+    tar xzf /tmp/rcodesign.tar.gz -C /tmp && \
+    mv /tmp/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign /usr/local/bin/rcodesign && \
+    chmod +x /usr/local/bin/rcodesign && \
+    rm -rf /tmp/rcodesign.tar.gz /tmp/apple-codesign-0.29.0-x86_64-unknown-linux-musl
+
 # Dynamically preload Go dependencies
 RUN mkdir -p /preload && cd /preload && \
     MODULE_NAME=github.com/preloaded/dependencies && \

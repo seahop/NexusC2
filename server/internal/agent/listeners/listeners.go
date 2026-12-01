@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -402,22 +403,30 @@ func (m *Manager) setupTLSConfig(cfg config.ListenerConfig) (*tls.Config, error)
 	}, nil
 }
 
-// startServerGoroutine starts the server in a goroutine
-func (m *Manager) startServerGoroutine(server *http.Server, cfg config.ListenerConfig) {
+// startServerGoroutine binds the port synchronously so callers see bind errors,
+// then serves in a background goroutine.
+func (m *Manager) startServerGoroutine(server *http.Server, cfg config.ListenerConfig) error {
+	ln, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return fmt.Errorf("listener %s failed to bind %s: %w", cfg.Name, server.Addr, err)
+	}
+
+	log.Printf("[LISTENER] %s started on %s (%s)", cfg.Name, server.Addr, cfg.Protocol)
+
 	go func() {
-		log.Printf("[LISTENER] %s started on %s:%d (%s)", cfg.Name, cfg.BindIP, cfg.Port, cfg.Protocol)
-		var err error
-
+		var serveErr error
 		if cfg.Protocol == "HTTPS" {
-			err = server.ListenAndServeTLS("", "")
+			tlsLn := tls.NewListener(ln, server.TLSConfig)
+			serveErr = server.Serve(tlsLn)
 		} else {
-			err = server.ListenAndServe()
+			serveErr = server.Serve(ln)
 		}
-
-		if err != nil && err != http.ErrServerClosed {
-			log.Printf("[LISTENER] %s failed: %v", cfg.Name, err)
+		if serveErr != nil && serveErr != http.ErrServerClosed {
+			log.Printf("[LISTENER] %s stopped unexpectedly: %v", cfg.Name, serveErr)
 		}
 	}()
+
+	return nil
 }
 
 // StartListener creates and starts a listener based on the given configuration
@@ -519,10 +528,12 @@ func (m *Manager) StartListener(cfg config.ListenerConfig) error {
 	}
 	sps.Server = server
 
-	// Start the server
-	m.startServerGoroutine(server, cfg)
+	// Start the server (bind is synchronous — returns error if port is in use)
+	if err := m.startServerGoroutine(server, cfg); err != nil {
+		return err
+	}
 
-	// Store references
+	// Store references only after successful bind
 	m.sharedPorts[cfg.Port] = sps
 	m.listenerToPort[cfg.Name] = cfg.Port
 

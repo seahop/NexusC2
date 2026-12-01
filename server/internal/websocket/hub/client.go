@@ -384,6 +384,7 @@ func (h *Hub) CreateListener(client *Client, message []byte) error {
 			msg.Data.GetProfile, msg.Data.PostProfile, msg.Data.ServerResponseProfile)
 		if err != nil {
 			log.Printf("gRPC StartListener failed: %v", err)
+			h.ListenerManager.DeleteByName(msg.Data.Name)
 			response := ListenerResponse{
 				Status:  "error",
 				Message: fmt.Sprintf("Failed to start listener via agent service: %v", err),
@@ -395,6 +396,7 @@ func (h *Hub) CreateListener(client *Client, message []byte) error {
 
 		if !resp.Success {
 			log.Printf("gRPC StartListener returned failure: %s", resp.Message)
+			h.ListenerManager.DeleteByName(msg.Data.Name)
 			response := ListenerResponse{
 				Status:  "error",
 				Message: resp.Message,

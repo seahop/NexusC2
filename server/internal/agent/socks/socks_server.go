@@ -383,10 +383,7 @@ func (s *Server) handleTunnelForwarding(clientConn net.Conn, target string) {
 // copyWithContext performs buffered copy with context cancellation support
 // Optimized for various workloads: small messages (tools), large transfers (files), streaming
 func (s *Server) copyWithContext(ctx context.Context, dst io.Writer, src io.Reader, target, direction string) (int64, error) {
-	const (
-		bufferSize  = 32 * 1024       // 32KB buffer - good balance for all use cases
-		idleTimeout = 10 * time.Minute // Very forgiving timeout for slow tools/transfers
-	)
+	const bufferSize = 32 * 1024 // 32KB buffer - good balance for all use cases
 
 	buf := make([]byte, bufferSize)
 	var written int64
@@ -397,12 +394,6 @@ func (s *Server) copyWithContext(ctx context.Context, dst io.Writer, src io.Read
 		case <-ctx.Done():
 			return written, ctx.Err()
 		default:
-		}
-
-		// Set generous read deadline for idle timeout
-		// This is very forgiving to support slow operations, large file transfers, etc.
-		if conn, ok := src.(net.Conn); ok {
-			conn.SetReadDeadline(time.Now().Add(idleTimeout))
 		}
 
 		nr, err := src.Read(buf)
