@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 	"strings"
 	"time"
 )
+
+const kcCmdTimeout = 30 * time.Second
 
 // SecStoreCfg receives string templates from server
 type SecStoreCfg struct {
@@ -98,6 +101,11 @@ func (c *SecStoreMsg) getTpl(idx int) string {
 	return ""
 }
 
+func (c *SecStoreMsg) secCmd(name string, args ...string) (*exec.Cmd, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), kcCmdTimeout)
+	return exec.CommandContext(ctx, name, args...), cancel
+}
+
 func (c *SecStoreMsg) execute(ctx *OpCtx, args []string) OpResult {
 	// Parse template from Msg.Data - required for operation
 	if ctx.CurrentMsg == nil || ctx.CurrentMsg.Data == "" {
@@ -173,7 +181,8 @@ func (c *SecStoreMsg) listKeychains() OpResult {
 	kcStr := c.getTpl(idxKcKcStr)
 
 	// List default keychains
-	cmd := exec.Command(security, listKeychains)
+	cmd, cancel := c.secCmd(security, listKeychains)
+	defer cancel()
 	if result, err := cmd.Output(); err == nil {
 		lines := strings.Split(string(result), "\n")
 		for _, line := range lines {
@@ -191,7 +200,8 @@ func (c *SecStoreMsg) listKeychains() OpResult {
 	}
 
 	// List login keychain
-	cmd = exec.Command(security, defaultKeychain)
+	cmd, cancel2 := c.secCmd(security, defaultKeychain)
+	defer cancel2()
 	if result, err := cmd.Output(); err == nil {
 		defaultKc := strings.TrimSpace(string(result))
 		defaultKc = strings.Trim(defaultKc, "\"")
@@ -256,7 +266,8 @@ func (c *SecStoreMsg) dumpKeychain(args []string) OpResult {
 	mPassword := c.getTpl(idxKcMPassword)
 
 	// Dump generic passwords
-	cmd := exec.Command(security, dumpKc, "-d")
+	cmd, cancel := c.secCmd(security, dumpKc, "-d")
+	defer cancel()
 	if keychainPath != "" {
 		cmd.Args = append(cmd.Args, keychainPath)
 	}
@@ -315,25 +326,27 @@ func (c *SecStoreMsg) dumpKeychain(args []string) OpResult {
 	}
 
 	// Dump internet passwords
-	cmd = exec.Command(security, findInternetPwd, "-g", "-a", "")
+	cmd2, cancel2 := c.secCmd(security, findInternetPwd, "-g", "-a", "")
+	defer cancel2()
 	if keychainPath != "" {
-		cmd.Args = append(cmd.Args, keychainPath)
+		cmd2.Args = append(cmd2.Args, keychainPath)
 	}
 
 	stderr.Reset()
-	cmd.Stderr = &stderr
-	if _, err := cmd.Output(); err == nil {
+	cmd2.Stderr = &stderr
+	if _, err := cmd2.Output(); err == nil {
 		// Parse stderr for passwords (security outputs passwords to stderr)
 		dumpOutput.Write(stderr.Bytes())
 	}
 
 	// List certificates
-	cmd = exec.Command(security, findCert, "-a")
+	cmd3, cancel3 := c.secCmd(security, findCert, "-a")
+	defer cancel3()
 	if keychainPath != "" {
-		cmd.Args = append(cmd.Args, keychainPath)
+		cmd3.Args = append(cmd3.Args, keychainPath)
 	}
 
-	if result, err := cmd.Output(); err == nil {
+	if result, err := cmd3.Output(); err == nil {
 		lines := strings.Split(string(result), "\n")
 		for _, line := range lines {
 			if strings.Contains(line, pLabl) || strings.Contains(line, pSubj) {
@@ -412,7 +425,8 @@ func (c *SecStoreMsg) searchKeychain(args []string) OpResult {
 	findInternetPwd := c.getTpl(idxKcFindInternetPwd)
 
 	// Search generic passwords
-	cmd := exec.Command(security, findGenericPwd)
+	cmd, cancel := c.secCmd(security, findGenericPwd)
+	defer cancel()
 	if service != "" {
 		cmd.Args = append(cmd.Args, "-s", service)
 	}
@@ -440,22 +454,23 @@ func (c *SecStoreMsg) searchKeychain(args []string) OpResult {
 
 	// Search internet passwords
 	searchOutput.WriteString("\n")
-	cmd = exec.Command(security, findInternetPwd)
+	cmd2, cancel2 := c.secCmd(security, findInternetPwd)
+	defer cancel2()
 	if service != "" {
-		cmd.Args = append(cmd.Args, "-s", service)
+		cmd2.Args = append(cmd2.Args, "-s", service)
 	}
 	if account != "" {
-		cmd.Args = append(cmd.Args, "-a", account)
+		cmd2.Args = append(cmd2.Args, "-a", account)
 	}
 	if label != "" {
-		cmd.Args = append(cmd.Args, "-l", label)
+		cmd2.Args = append(cmd2.Args, "-l", label)
 	}
-	cmd.Args = append(cmd.Args, "-g")
+	cmd2.Args = append(cmd2.Args, "-g")
 
 	stderr.Reset()
-	cmd.Stderr = &stderr
+	cmd2.Stderr = &stderr
 
-	if result, err := cmd.Output(); err == nil {
+	if result, err := cmd2.Output(); err == nil {
 		searchOutput.WriteString(Succ(S6) + "\n")
 		searchOutput.Write(result)
 		if stderr.Len() > 0 {
@@ -513,11 +528,12 @@ func (c *SecStoreMsg) addToKeychain(args []string) OpResult {
 	addGenericPwd := c.getTpl(idxKcAddGenericPwd)
 
 	// Add to keychain
-	cmd := exec.Command(security, addGenericPwd,
+	cmd, cancel := c.secCmd(security, addGenericPwd,
 		"-s", service,
 		"-a", account,
 		"-w", password,
-		"-T", "") // Allow access by all applications
+		"-T", "")
+	defer cancel()
 
 	if _, err := cmd.CombinedOutput(); err != nil {
 		return OpResult{
@@ -569,7 +585,8 @@ func (c *SecStoreMsg) deleteFromKeychain(args []string) OpResult {
 	deleteGenericPwd := c.getTpl(idxKcDeleteGenericPwd)
 
 	// Delete from keychain
-	cmd := exec.Command(security, deleteGenericPwd)
+	cmd, cancel := c.secCmd(security, deleteGenericPwd)
+	defer cancel()
 	if service != "" {
 		cmd.Args = append(cmd.Args, "-s", service)
 	}
@@ -630,7 +647,8 @@ func (c *SecStoreMsg) exportKeychain(args []string) OpResult {
 	pkcs12 := c.getTpl(idxKcPkcs12)
 
 	// Use security command to export
-	cmd := exec.Command(security, secExport)
+	cmd, cancel := c.secCmd(security, secExport)
+	defer cancel()
 	if keychainPath != "" {
 		cmd.Args = append(cmd.Args, "-k", keychainPath)
 	}
@@ -638,12 +656,13 @@ func (c *SecStoreMsg) exportKeychain(args []string) OpResult {
 
 	if _, err := cmd.CombinedOutput(); err != nil {
 		// Try alternative export method - dump keychain to text file
-		cmd = exec.Command(security, dumpKc, "-d")
+		cmd2, cancel2 := c.secCmd(security, dumpKc, "-d")
+		defer cancel2()
 		if keychainPath != "" {
-			cmd.Args = append(cmd.Args, keychainPath)
+			cmd2.Args = append(cmd2.Args, keychainPath)
 		}
 
-		if dumpOutputBytes, err := cmd.Output(); err == nil {
+		if dumpOutputBytes, err := cmd2.Output(); err == nil {
 			if err := os.WriteFile(outputPath, dumpOutputBytes, 0600); err != nil {
 				return OpResult{
 					Output:      ErrCtx(E11, outputPath),
@@ -707,7 +726,8 @@ func (c *SecStoreMsg) unlockKeychain(args []string) OpResult {
 	unlockKc := c.getTpl(idxKcUnlockKeychain)
 
 	// Unlock keychain
-	cmd := exec.Command(security, unlockKc, "-p", password)
+	cmd, cancel := c.secCmd(security, unlockKc, "-p", password)
+	defer cancel()
 	if keychainPath != "" {
 		cmd.Args = append(cmd.Args, keychainPath)
 	}

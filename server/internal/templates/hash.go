@@ -26,13 +26,16 @@ func GetHashTemplate() *CommandTemplate {
 	}
 }
 
-// TransformHashFlags transforms long algorithm names to short codes for hash command
+// TransformHashFlags transforms long algorithm names and flag-style args to short codes
 func TransformHashFlags(command string) string {
 	replacements := []struct{ from, to string }{
 		{" sha256", " s"},
 		{" md5", " m"},
 		{" all", " a"},
 		{" both", " a"},
+		{" -s", " s"},
+		{" -m", " m"},
+		{" -a", " a"},
 	}
 
 	result := command

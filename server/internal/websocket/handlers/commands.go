@@ -547,6 +547,13 @@ func (h *WSHandler) processSingleCommand(client *hub.Client, data struct {
 		data.Command = templates.TransformHashFlags(data.Command)
 	}
 
+	// Handle hashdir command - inject template and transform flags
+	if data.Command == "hashdir" || strings.HasPrefix(data.Command, "hashdir ") {
+		log.Printf("Processing hashdir command for agent: %s - injecting template", data.AgentID)
+		data.Data = injectHashTemplate()
+		data.Command = templates.TransformHashFlags(data.Command)
+	}
+
 	// Handle sudo-session command - inject template
 	if strings.HasPrefix(data.Command, "sudo-session") {
 		log.Printf("Processing sudo-session command for agent: %s - injecting template", data.AgentID)

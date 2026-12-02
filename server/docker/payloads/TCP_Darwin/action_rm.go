@@ -136,6 +136,13 @@ func (c *RemoveMsg) execute(ctx *OpCtx, args []string) OpResult {
 
 	// Process each target
 	for _, target := range targets {
+		// Expand tilde to home directory
+		if strings.HasPrefix(target, "~") {
+			if home, err := os.UserHomeDir(); err == nil {
+				target = filepath.Join(home, target[1:])
+			}
+		}
+
 		var targetPath string
 
 		if filepath.IsAbs(target) || strings.HasPrefix(target, "\\\\") || strings.HasPrefix(target, "//") {

@@ -95,6 +95,7 @@ var NameToID = map[string]int{
 	"cat":        CmdCat,
 	"hash":       CmdHash,
 	"hash-dir":   CmdHashDir,
+	"hashdir":    CmdHashDir,
 	"ps":         CmdPs,
 	"rm":         CmdRm,
 	"whoami":     CmdWhoami,

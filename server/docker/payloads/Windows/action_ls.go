@@ -482,6 +482,12 @@ func (c *ListDirMsg) execute(ctx *OpCtx, args []string) OpResult {
 	// Handle directory argument if provided
 	if len(remainingArgs) > 0 {
 		targetPath := filepath.FromSlash(remainingArgs[0])
+		// Expand tilde to home directory
+		if strings.HasPrefix(targetPath, "~") {
+			if home, err := os.UserHomeDir(); err == nil {
+				targetPath = filepath.Join(home, targetPath[1:])
+			}
+		}
 		if filepath.IsAbs(targetPath) {
 			targetDir = targetPath
 		} else {

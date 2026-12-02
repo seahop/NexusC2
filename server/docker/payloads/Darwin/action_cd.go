@@ -5,7 +5,9 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -27,6 +29,13 @@ func (c *ChDirMsg) execute(ctx *OpCtx, args []string) OpResult {
 
 	// Normalize path separators for the current OS
 	targetPath := filepath.FromSlash(args[0])
+
+	// Expand tilde to home directory
+	if strings.HasPrefix(targetPath, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			targetPath = filepath.Join(home, targetPath[1:])
+		}
+	}
 
 	var newDir string
 	// Handle absolute paths

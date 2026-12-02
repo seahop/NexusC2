@@ -42,6 +42,13 @@ func (c *ReadFileMsg) execute(ctx *OpCtx, args []string) OpResult {
 		}
 	}
 
+	// Expand tilde to home directory
+	if strings.HasPrefix(fileName, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			fileName = filepath.Join(home, fileName[1:])
+		}
+	}
+
 	// Resolve file path
 	filePath := fileName
 	if !filepath.IsAbs(filePath) && !strings.HasPrefix(filePath, "\\\\") && !strings.HasPrefix(filePath, "//") {

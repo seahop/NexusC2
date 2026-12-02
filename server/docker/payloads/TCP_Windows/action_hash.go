@@ -100,11 +100,24 @@ func (h *DigestMsg) execute(ctx *OpCtx, args []string) OpResult {
 	prefixMd5 := h.getTpl(idxHashPrefixMd5)       // MD5:
 	prefixSha256 := h.getTpl(idxHashPrefixSha256) // SHA256:
 
-	// Parse arguments
+	// Parse arguments — support both "hash <file> [algo]" and "hash [algo] <file>"
 	targetPath := args[0]
 	algorithm := algoSha256 // default to sha256 (short code)
 	if len(args) > 1 {
-		algorithm = strings.ToLower(args[1])
+		a0 := strings.ToLower(args[0])
+		if a0 == algoSha256 || a0 == algoMd5 || a0 == algoAll {
+			algorithm = a0
+			targetPath = args[1]
+		} else {
+			algorithm = strings.ToLower(args[1])
+		}
+	}
+
+	// Expand tilde
+	if strings.HasPrefix(targetPath, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			targetPath = filepath.Join(home, targetPath[1:])
+		}
 	}
 
 	// Handle relative paths
@@ -316,11 +329,28 @@ func (h *DigestDirMsg) execute(ctx *OpCtx, args []string) OpResult {
 	algorithm := algoSha256 // default
 	pattern := "*"
 
+	// Support both "hashdir <dir> [algo]" and "hashdir [algo] <dir>"
 	if len(args) > 1 {
-		algorithm = strings.ToLower(args[1])
+		a0 := strings.ToLower(args[0])
+		if a0 == algoSha256 || a0 == algoMd5 {
+			algorithm = a0
+			targetDir = args[1]
+			if len(args) > 2 {
+				pattern = args[2]
+			}
+		} else {
+			algorithm = strings.ToLower(args[1])
+			if len(args) > 2 {
+				pattern = args[2]
+			}
+		}
 	}
-	if len(args) > 2 {
-		pattern = args[2]
+
+	// Expand tilde
+	if strings.HasPrefix(targetDir, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			targetDir = filepath.Join(home, targetDir[1:])
+		}
 	}
 
 	// Handle relative paths
